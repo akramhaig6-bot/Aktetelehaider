@@ -296,14 +296,21 @@ export const AccountCardDrawer: React.FC<AccountCardDrawerProps> = ({
 
   const handleToggleResidential = async () => {
     setBusyAction(true);
+    setErr('');
+    setNotice('');
     try {
-      await apiFetch(`/api/accounts-hub/accounts/${acc.id}/residential-mode`, {
+      const res = await apiFetch(`/api/accounts-hub/accounts/${acc.id}/residential-mode`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: !acc.residentialProxyMode }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر تغيير وضع البروكسي السكني.');
       await onRefreshState();
       await loadDetails(acc.id);
+      setNotice(!acc.residentialProxyMode ? 'تم تفعيل وضع البروكسي السكني.' : 'تم تعطيل وضع البروكسي السكني.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'تعذر تحديث وضع البروكسي السكني.');
     } finally {
       setBusyAction(false);
     }
@@ -503,14 +510,24 @@ export const AccountCardDrawer: React.FC<AccountCardDrawerProps> = ({
               disabled={busyAction}
               onClick={async () => {
                 setBusyAction(true);
-                await apiFetch('/api/accounts-hub/bulk-operations', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ accountIds: [acc.id], operation: 'start_warm' }),
-                });
-                await onRefreshState();
-                await loadDetails(acc.id);
-                setBusyAction(false);
+                setErr('');
+                setNotice('');
+                try {
+                  const res = await apiFetch('/api/accounts-hub/bulk-operations', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ accountIds: [acc.id], operation: 'start_warm' }),
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  if (!res.ok) throw new Error(data.error || 'تعذر بدء التسخين.');
+                  await onRefreshState();
+                  await loadDetails(acc.id);
+                  setNotice('تم بدء التسخين للحساب.');
+                } catch (e) {
+                  setErr(e instanceof Error ? e.message : 'تعذر بدء التسخين.');
+                } finally {
+                  setBusyAction(false);
+                }
               }}
               className="min-h-[36px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 flex items-center gap-1.5"
             >

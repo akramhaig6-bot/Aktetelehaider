@@ -564,9 +564,16 @@ export const AccountSecurityCheckerPanel: React.FC<AccountSecurityCheckerPanelPr
 
   const handleDeletePool = async (poolId: string) => {
     setBusy(true);
+    setErrorMsg('');
+    setNotice('');
     try {
-      await apiFetch(`/api/accounts-hub/pools/${poolId}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/accounts-hub/pools/${poolId}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر حذف المجمع.');
       await onRefreshState();
+      setNotice('تم حذف المجمع.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'فشل حذف المجمع.');
     } finally {
       setBusy(false);
     }

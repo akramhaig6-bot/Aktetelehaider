@@ -13,7 +13,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { apiFetch } from '../../../lib/apiClient';
+import { apiFetch, downloadAuthenticatedFile } from '../../../lib/apiClient';
 import type { ScrapeExtractOptions, ScrapeJobRecord } from '../../../types/omni';
 
 const STATUS_AR: Record<string, string> = {
@@ -73,13 +73,27 @@ export const ScraperJobsQueuePanel: React.FC<ScraperJobsQueuePanelProps> = ({ on
   }, [loadJobs]);
 
   const act = async (jobId: string, action: 'pause' | 'resume' | 'cancel' | 'retry') => {
-    await apiFetch(`/api/scraper-hub/jobs/${jobId}/${action}`, { method: 'POST' });
-    await loadJobs();
+    setErr('');
+    try {
+      const res = await apiFetch(`/api/scraper-hub/jobs/${jobId}/${action}`, { method: 'POST' });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'تعذر تنفيذ الإجراء على المهمة.');
+      await loadJobs();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'فشل تنفيذ الإجراء.');
+    }
   };
 
   const remove = async (jobId: string) => {
-    await apiFetch(`/api/scraper-hub/jobs/${jobId}`, { method: 'DELETE' });
-    await loadJobs();
+    setErr('');
+    try {
+      const res = await apiFetch(`/api/scraper-hub/jobs/${jobId}`, { method: 'DELETE' });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'تعذر حذف المهمة.');
+      await loadJobs();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'فشل حذف المهمة.');
+    }
   };
 
   const openLiveFilterModal = (job: ScrapeJobRecord) => {
@@ -324,21 +338,33 @@ export const ScraperJobsQueuePanel: React.FC<ScraperJobsQueuePanelProps> = ({ on
                 <span>إرسال لحملات الرسائل (DM)</span>
               </button>
               {summaryJob.exportId ? (
-                <a
-                  href={`/api/scraper-hub/exports/${encodeURIComponent(summaryJob.exportId)}/download`}
+                <button
+                  type="button"
+                  onClick={() =>
+                    void downloadAuthenticatedFile(
+                      `/api/scraper-hub/exports/${encodeURIComponent(summaryJob.exportId!)}/download`,
+                      `${summaryJob.name || 'scrape-export'}.csv`
+                    ).catch((e) => setErr(e instanceof Error ? e.message : 'تعذر تنزيل الملف.'))
+                  }
                   className="min-h-[40px] px-4 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>تحميل CSV</span>
-                </a>
+                </button>
               ) : (
-                <a
-                  href={`/api/scraper-hub/databases/${encodeURIComponent(summaryJob.targetDbId || 'all')}/export?format=csv&bom=1&links=1`}
+                <button
+                  type="button"
+                  onClick={() =>
+                    void downloadAuthenticatedFile(
+                      `/api/scraper-hub/databases/${encodeURIComponent(summaryJob.targetDbId || 'all')}/export?format=csv&bom=1&links=1`,
+                      `${summaryJob.name || 'scrape-results'}.csv`
+                    ).catch((e) => setErr(e instanceof Error ? e.message : 'تعذر تصدير الملف.'))
+                  }
                   className="min-h-[40px] px-4 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>تصدير CSV</span>
-                </a>
+                </button>
               )}
             </div>
           </div>

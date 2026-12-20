@@ -383,8 +383,17 @@ export const GrowthBoostView: React.FC<GrowthBoostViewProps> = ({
                           type="button"
                           aria-label={`حذف منشور مجدول ${sp.chatId}`}
                           onClick={async () => {
-                            await apiFetch(`/api/growth/scheduled-posts/${sp.id}`, { method: 'DELETE' });
-                            await onRefreshState();
+                            setPostError('');
+                            setPostStatus('');
+                            try {
+                              const res = await apiFetch(`/api/growth/scheduled-posts/${sp.id}`, { method: 'DELETE' });
+                              const data = await res.json().catch(() => ({}));
+                              if (!res.ok) throw new Error(data.error || 'تعذر حذف المنشور المجدول.');
+                              await onRefreshState();
+                              setPostStatus('تم حذف المنشور المجدول.');
+                            } catch (e) {
+                              setPostError(e instanceof Error ? e.message : 'فشل حذف المنشور المجدول.');
+                            }
                           }}
                           className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50"
                         >

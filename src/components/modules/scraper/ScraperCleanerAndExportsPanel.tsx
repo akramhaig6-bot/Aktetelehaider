@@ -577,13 +577,21 @@ export const ScraperCleanerAndExportsPanel: React.FC<ScraperCleanerAndExportsPan
                             <button
                               type="button"
                               onClick={async () => {
-                                await apiFetch(`/api/scraper-hub/exports/${encodeURIComponent(exp.id)}`, {
-                                  method: 'PATCH',
-                                  headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({ name: editingName }),
-                                });
-                                setEditingId(null);
-                                void loadExports();
+                                setErr('');
+                                try {
+                                  const res = await apiFetch(`/api/scraper-hub/exports/${encodeURIComponent(exp.id)}`, {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ name: editingName }),
+                                  });
+                                  const data = await res.json().catch(() => ({}));
+                                  if (!res.ok) throw new Error(data.error || 'تعذر إعادة تسمية الملف.');
+                                  setEditingId(null);
+                                  setMsg('تم تحديث اسم التصدير.');
+                                  void loadExports();
+                                } catch (e) {
+                                  setErr(e instanceof Error ? e.message : 'فشل تحديث اسم التصدير.');
+                                }
                               }}
                               className="p-1 text-emerald-700"
                               aria-label="حفظ الاسم"
@@ -603,13 +611,35 @@ export const ScraperCleanerAndExportsPanel: React.FC<ScraperCleanerAndExportsPan
                       </td>
                       <td className="py-2 px-2">
                         <div className="flex items-center gap-1">
-                          <a
-                            href={`/api/scraper-hub/exports/${encodeURIComponent(exp.id)}/download`}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setErr('');
+                              try {
+                                const res = await apiFetch(`/api/scraper-hub/exports/${encodeURIComponent(exp.id)}/download`);
+                                if (!res.ok) {
+                                  const d = await res.json().catch(() => ({}));
+                                  throw new Error(d.error || 'تعذر تنزيل الملف.');
+                                }
+                                const blob = await res.blob();
+                                const url = URL.createObjectURL(blob);
+                                const a = document.createElement('a');
+                                a.href = url;
+                                a.download = `${exp.name}.${exp.format || 'csv'}`;
+                                document.body.appendChild(a);
+                                a.click();
+                                document.body.removeChild(a);
+                                URL.revokeObjectURL(url);
+                              } catch (e) {
+                                setErr(e instanceof Error ? e.message : 'فشل تنزيل التصدير.');
+                              }
+                            }}
                             className="p-1.5 rounded border border-slate-200 hover:bg-slate-50 text-sky-700"
                             title="تنزيل"
+                            aria-label="تنزيل"
                           >
                             <Download className="w-3.5 h-3.5" />
-                          </a>
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -624,9 +654,17 @@ export const ScraperCleanerAndExportsPanel: React.FC<ScraperCleanerAndExportsPan
                           <button
                             type="button"
                             onClick={async () => {
-                              await apiFetch(`/api/scraper-hub/exports/${encodeURIComponent(exp.id)}`, { method: 'DELETE' });
-                              setSelectedExportIds((prev) => prev.filter((id) => id !== exp.id));
-                              void loadExports();
+                              setErr('');
+                              try {
+                                const res = await apiFetch(`/api/scraper-hub/exports/${encodeURIComponent(exp.id)}`, { method: 'DELETE' });
+                                const data = await res.json().catch(() => ({}));
+                                if (!res.ok) throw new Error(data.error || 'تعذر حذف التصدير.');
+                                setSelectedExportIds((prev) => prev.filter((id) => id !== exp.id));
+                                setMsg('تم حذف التصدير.');
+                                void loadExports();
+                              } catch (e) {
+                                setErr(e instanceof Error ? e.message : 'فشل حذف التصدير.');
+                              }
                             }}
                             className="p-1.5 rounded border border-slate-200 hover:bg-rose-50 text-rose-600"
                             title="حذف"

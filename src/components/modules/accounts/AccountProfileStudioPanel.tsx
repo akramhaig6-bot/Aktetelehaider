@@ -668,9 +668,16 @@ export const AccountProfileStudioPanel: React.FC<AccountProfileStudioPanelProps>
 
   const handleDeleteTemplate = async (id: string) => {
     setTplBusy(true);
+    setErrorMsg('');
+    setNotice('');
     try {
-      await apiFetch(`/api/accounts-hub/profile-templates/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/accounts-hub/profile-templates/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر حذف قالب الهوية.');
       await onRefreshState();
+      setNotice('تم حذف قالب الهوية.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'فشل حذف قالب الهوية.');
     } finally {
       setTplBusy(false);
     }

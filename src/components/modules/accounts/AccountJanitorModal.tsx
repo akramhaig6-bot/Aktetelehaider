@@ -125,16 +125,30 @@ export const AccountJanitorModal: React.FC<AccountJanitorModalProps> = ({
   };
 
   const handlePauseToggle = async () => {
-    await apiFetch('/api/accounts-hub/janitor/pause', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paused: !paused }),
-    });
-    setPaused(!paused);
+    setErrorMsg('');
+    try {
+      const res = await apiFetch('/api/accounts-hub/janitor/pause', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paused: !paused }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر تغيير حالة الإيقاف المؤقت.');
+      setPaused(!paused);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'فشل تغيير حالة التنظيف.');
+    }
   };
 
   const handleCancel = async () => {
-    await apiFetch('/api/accounts-hub/janitor/cancel', { method: 'POST' });
+    setErrorMsg('');
+    try {
+      const res = await apiFetch('/api/accounts-hub/janitor/cancel', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر إلغاء عملية التنظيف.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'فشل إلغاء التنظيف.');
+    }
   };
 
   const handleExportCsv = () => {

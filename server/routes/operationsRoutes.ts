@@ -12,10 +12,13 @@ import {
   listThreads,
   opsRepo,
   platformRepo,
+  scraperRepo,
   upsertAccount,
   upsertLeads,
+  upsertTask,
   insertBlacklistRule,
 } from '../db';
+import { classifyPhoneSyntax } from '../../src/engine/scraperLogic';
 import {
   applyForwarderTransform,
   auditFirstMessagePolicy,
@@ -807,6 +810,116 @@ export function createOperationsRouter() {
           status: 'ok',
           detail: `أُصدر تنبيه تشغيلي (${ev.webhooksDispatched} Webhook${ev.telegramSent ? ' + تيليغرام' : ''}).`,
         });
+      } else if (step.kind === 'scrape') {
+        const activeAcc = listAccounts(false).find((a) => a.hasConnectedSession && !a.isDisabled && !a.isArchived && a.state === 'Active');
+        const stepObj = step as unknown as { targets?: unknown; seconds?: unknown };
+        const configuredTargets = Array.isArray(stepObj.targets)
+          ? stepObj.targets.map((t) => String(t).trim()).filter(Boolean)
+          : scraperRepo.listTargets().slice(0, 5).map((t) => (t.username ? `@${t.username.replace(/^@/, '')}` : t.title)).filter(Boolean);
+        if (!activeAcc || configuredTargets.length === 0) {
+          trace.push({
+            kind: step.kind,
+            label: step.label,
+            ok: false,
+            deferred: true,
+            status: 'deferred',
+            detail: !activeAcc
+              ? 'مؤجلة — لا توجد جلسة MTProto نشطة ومتصلة لإنشاء مهمة السحب.'
+              : 'مؤجلة — لا توجد أهداف محفوظة في محرك السحب (أضف أهدافاً في وحدة 5.2 أولاً).',
+          });
+        } else {
+          const job = scraperRepo.createJob({
+            name: `سلسلة: ${wf.name}`,
+            mode: 'public_list',
+            targets: configuredTargets,
+            accountIds: [activeAcc.id],
+            timeWindow: '30d',
+            targetLimit: 200,
+            filters: {},
+            dryRun: false,
+          });
+          trace.push({
+            kind: step.kind,
+            label: step.label,
+            ok: true,
+            status: 'ok',
+            detail: `أُنشئت مهمة سحب حقيقية (${job.id}) لـ ${configuredTargets.length} هدف بحساب ${activeAcc.phone}.`,
+          });
+        }
+      } else if (step.kind === 'check_phones') {
+        const phoneLeads = listLeads().filter((l) => Boolean(l.phone && l.phone.trim()));
+        if (phoneLeads.length === 0) {
+          trace.push({
+            kind: step.kind,
+            label: step.label,
+            ok: false,
+            deferred: true,
+            status: 'deferred',
+            detail: 'مؤجلة — لا توجد أرقام هواتف مسجلة في قاعدة الجمهور لفحصها.',
+          });
+        } else {
+          let validCount = 0;
+          let invalidCount = 0;
+          for (const lead of phoneLeads) {
+            if (classifyPhoneSyntax(lead.phone || '') === 'valid') validCount++;
+            else invalidCount++;
+          }
+          trace.push({
+            kind: step.kind,
+            label: step.label,
+            ok: true,
+            status: 'ok',
+            detail: `فحص صيغة ${phoneLeads.length} رقم: ${validCount} صالح · ${invalidCount} غير صالح (الفحص الحي على تيليغرام يتطلب جلسة متصلة من 6.4).`,
+          });
+        }
+      } else if (step.kind === 'add_members' || step.kind === 'dm_campaign') {
+        const leads = listLeads();
+        const activeAcc = listAccounts(false).find((a) => a.hasConnectedSession && !a.isDisabled && !a.isArchived && a.state === 'Active');
+        if (leads.length === 0) {
+          trace.push({
+            kind: step.kind,
+            label: step.label,
+            ok: false,
+            deferred: true,
+            status: 'deferred',
+            detail: 'مؤجلة — قاعدة الجمهور فارغة، اسحب أو استورد بيانات أولاً.',
+          });
+        } else {
+          const isAdder = step.kind === 'add_members';
+          const taskId = `wf-task-${step.kind}-${Date.now()}`;
+          upsertTask({
+            id: taskId,
+            title: `${wf.name} — ${isAdder ? 'إضافة أعضاء' : 'حملة مراسلة'}`,
+            module: isAdder ? 'adder' : 'messaging',
+            status: 'paused',
+            progress: 0,
+            total: leads.length,
+            activeAccountPhone: activeAcc?.phone ?? 'غير محدد',
+            lastEvent: activeAcc
+              ? 'جُدولت كمهمة متوقفة مؤقتاً للمراجعة والاعتماد قبل الإطلاق الحي.'
+              : 'بانتظار ربط جلسة MTProto نشطة قبل التشغيل.',
+            configJson: JSON.stringify({ workflowId: wf.id, createdByWorkflow: true, pausedForReview: true }),
+          });
+          trace.push({
+            kind: step.kind,
+            label: step.label,
+            ok: true,
+            status: 'ok',
+            detail: `أُنشئت مهمة «${isAdder ? 'إضافة' : 'مراسلة'}» متوقفة للمراجعة (${taskId}) لـ ${leads.length} سجل في المراقب الحي.`,
+          });
+        }
+      } else if (step.kind === 'wait') {
+        const requestedSec = Math.max(0, Math.min(2, Number((step as { seconds?: unknown }).seconds ?? 1) || 1));
+        if (requestedSec > 0) {
+          await new Promise((resolve) => setTimeout(resolve, requestedSec * 1000));
+        }
+        trace.push({
+          kind: step.kind,
+          label: step.label,
+          ok: true,
+          status: 'ok',
+          detail: `نُفّذت نقطة انتظار متزامنة (${requestedSec} ثانية) قبل متابعة السلسلة.`,
+        });
       } else {
         trace.push({
           kind: step.kind,
@@ -814,11 +927,7 @@ export function createOperationsRouter() {
           ok: false,
           deferred: true,
           status: 'deferred',
-          detail: step.kind === 'scrape' || step.kind === 'check_phones' || step.kind === 'add_members' || step.kind === 'dm_campaign'
-            ? 'مؤجلة — تتطلب جلسة MTProto متصلة وتشغيلها من الوحدة المختصة، لم تُنفّذ تلقائياً.'
-            : step.kind === 'wait'
-              ? 'مؤجلة — خطوة الانتظار غير مربوطة بمجدول زمني متقطع بعد.'
-              : 'مؤجلة — نوع خطوة غير مدعوم للتنفيذ المباشر بعد.',
+          detail: 'مؤجلة — نوع خطوة غير مدعوم للتنفيذ المباشر بعد.',
         });
       }
     }

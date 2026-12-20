@@ -57,29 +57,48 @@ export const ScraperRecipientTargetsPanel: React.FC<{ connectedAccounts: Telegra
 
   const handleCreateGroup = async () => {
     if (!newGroupName.trim()) return;
-    const res = await apiFetch('/api/scraper-hub/target-groups', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newGroupName.trim() }),
-    });
-    if (res.ok) {
+    setErr('');
+    try {
+      const res = await apiFetch('/api/scraper-hub/target-groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newGroupName.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر إنشاء مجموعة المستلمين.');
       setNewGroupName('');
       await loadAll();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'تعذر إنشاء المجموعة.');
     }
   };
 
   const handleAssign = async (targetId: string, groupId: string) => {
-    await apiFetch(`/api/scraper-hub/targets/${targetId}/group`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ groupId: groupId || null }),
-    });
-    await loadAll();
+    setErr('');
+    try {
+      const res = await apiFetch(`/api/scraper-hub/targets/${targetId}/group`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ groupId: groupId || null }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر تصنيف الهدف.');
+      await loadAll();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'فشل تصنيف الهدف.');
+    }
   };
 
   const handleDeleteGroup = async (id: string) => {
-    await apiFetch(`/api/scraper-hub/target-groups/${id}`, { method: 'DELETE' });
-    await loadAll();
+    setErr('');
+    try {
+      const res = await apiFetch(`/api/scraper-hub/target-groups/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر حذف المجموعة.');
+      await loadAll();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'فشل حذف المجموعة.');
+    }
   };
 
   return (

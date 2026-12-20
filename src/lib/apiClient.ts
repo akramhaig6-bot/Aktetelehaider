@@ -46,6 +46,26 @@ export function buildEventsUrl(): string {
   return `/api/events?${params.toString()}`;
 }
 
+export async function downloadAuthenticatedFile(url: string, fallbackFilename: string): Promise<void> {
+  const res = await apiFetch(url);
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error((errBody as { error?: string }).error || 'تعذر تنزيل الملف.');
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename\*?=(?:UTF-8''|"?)([^";]+)"?/i);
+  const filename = match ? decodeURIComponent(match[1]) : fallbackFilename;
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(objUrl);
+}
+
 export interface ApiFetchOptions extends RequestInit {
   retryOnNetworkError?: boolean;
 }

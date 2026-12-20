@@ -162,10 +162,15 @@ export const PlatformUsersPanel: React.FC<PlatformUsersPanelProps> = ({
   const handleDisableTotp = async () => {
     setBusy(true);
     setError('');
+    setNotice('');
     try {
-      await apiFetch('/api/platform/auth/totp/disable', { method: 'POST' });
+      const res = await apiFetch('/api/platform/auth/totp/disable', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر تعطيل المصادقة الثنائية.');
       setNotice('تم تعطيل المصادقة الثنائية لهذا الحساب.');
       await onMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'فشل تعطيل المصادقة الثنائية.');
     } finally {
       setBusy(false);
     }
@@ -257,9 +262,16 @@ export const PlatformUsersPanel: React.FC<PlatformUsersPanelProps> = ({
 
   const handleRevokeInvitation = async (id: string) => {
     setBusy(true);
+    setError('');
+    setNotice('');
     try {
-      await apiFetch(`/api/platform/invitations/${id}/revoke`, { method: 'POST' });
+      const res = await apiFetch(`/api/platform/invitations/${id}/revoke`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر إلغاء الدعوة.');
+      setNotice('تم إلغاء الدعوة.');
       await onMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'فشل إلغاء الدعوة.');
     } finally {
       setBusy(false);
     }
@@ -267,9 +279,16 @@ export const PlatformUsersPanel: React.FC<PlatformUsersPanelProps> = ({
 
   const handleRevokeSession = async (id: string) => {
     setBusy(true);
+    setError('');
+    setNotice('');
     try {
-      await apiFetch(`/api/platform/sessions/${id}/revoke`, { method: 'POST' });
+      const res = await apiFetch(`/api/platform/sessions/${id}/revoke`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر إنهاء الجلسة.');
+      setNotice('تم إنهاء الجلسة.');
       await onMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'فشل إنهاء الجلسة.');
     } finally {
       setBusy(false);
     }

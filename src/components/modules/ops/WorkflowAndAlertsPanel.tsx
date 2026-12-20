@@ -117,15 +117,23 @@ export const WorkflowAndAlertsPanel: React.FC = () => {
   };
 
   const updateAlertStatus = async (id: string, status: 'acknowledged' | 'snoozed' | 'resolved') => {
-    const snoozeUntil = status === 'snoozed' ? new Date(Date.now() + 2 * 3600 * 1000).toISOString() : null;
-    const r = await apiFetch(`/api/ops/alerts/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, snoozeUntil }),
-    });
-    if (r.ok) {
-      setAlerts((await r.json()).alerts ?? []);
+    setErrorMsg('');
+    try {
+      const snoozeUntil = status === 'snoozed' ? new Date(Date.now() + 2 * 3600 * 1000).toISOString() : null;
+      const r = await apiFetch(`/api/ops/alerts/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, snoozeUntil }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setErrorMsg(d.error || 'تعذر تحديث حالة التنبيه.');
+        return;
+      }
+      setAlerts(d.alerts ?? []);
       setNotice(`تم تحديث حالة التنبيه إلى: ${STATUS_LABELS[status]}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تعذر الاتصال لتحديث حالة التنبيه.');
     }
   };
 

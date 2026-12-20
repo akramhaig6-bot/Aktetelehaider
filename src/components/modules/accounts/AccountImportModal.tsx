@@ -215,40 +215,55 @@ export const AccountImportModal: React.FC<AccountImportModalProps> = ({
 
   const applyPostImportMetadata = async (accountId?: string) => {
     if (!accountId) return;
+    const warnings: string[] = [];
+    const checkPost = async (label: string, promise: Promise<Response>) => {
+      try {
+        const res = await promise;
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          warnings.push(`${label}: ${data.error || 'فشل'}`);
+        }
+      } catch {
+        warnings.push(`${label}: خطأ اتصال`);
+      }
+    };
     if (targetPoolId) {
-      await apiFetch('/api/accounts-hub/pools/assign', {
+      await checkPost('المجمع', apiFetch('/api/accounts-hub/pools/assign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accountIds: [accountId], poolId: targetPoolId }),
-      });
+      }));
     }
     if (targetRole !== 'worker') {
-      await apiFetch('/api/accounts-hub/roles', {
+      await checkPost('الدور', apiFetch('/api/accounts-hub/roles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accountIds: [accountId], role: targetRole }),
-      });
+      }));
     }
     if (parsedTags.length > 0) {
-      await apiFetch('/api/accounts-hub/tags', {
+      await checkPost('الوسوم', apiFetch('/api/accounts-hub/tags', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accountIds: [accountId], mode: 'add', tags: parsedTags }),
-      });
+      }));
     }
     if (targetFolderId !== '1') {
-      await apiFetch('/api/accounts/move-folder', {
+      await checkPost('المجلد', apiFetch('/api/accounts/move-folder', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accountIds: [accountId], folderId: Number(targetFolderId) }),
-      });
+      }));
     }
     if (autoWarm) {
-      await apiFetch('/api/accounts-hub/bulk-operations', {
+      await checkPost('التسخين التلقائي', apiFetch('/api/accounts-hub/bulk-operations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accountIds: [accountId], operation: 'start_warm' }),
-      });
+      }));
+    }
+    if (warnings.length > 0) {
+      setErrorMsg(`تم استيراد الحساب لكن تعذر تطبيق بعض الإعدادات اللاحقة: ${warnings.join(' · ')}`);
     }
   };
 

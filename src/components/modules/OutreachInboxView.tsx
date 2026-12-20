@@ -877,8 +877,12 @@ export const OutreachInboxView: React.FC<OutreachInboxViewProps> = ({
                         onClick={async () => {
                           setActiveThreadId(t.id);
                           if (t.unreadCount > 0) {
-                            await apiFetch(`/api/inbox/threads/${t.id}/read`, { method: 'POST' });
-                            await onRefreshState();
+                            try {
+                              const r = await apiFetch(`/api/inbox/threads/${t.id}/read`, { method: 'POST' });
+                              if (r.ok) await onRefreshState();
+                            } catch {
+                              // keep thread readable even if mark-read fails transiently
+                            }
                           }
                         }}
                         className={`w-full p-3.5 text-right transition-colors flex flex-col gap-1 ${

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BarChart3, Download, Printer, RotateCcw, ShieldBan, Zap } from 'lucide-react';
-import { apiFetch } from '../../../lib/apiClient';
+import { apiFetch, downloadAuthenticatedFile } from '../../../lib/apiClient';
 import type { AdderAnalyticsSummary, InviteMethodMode } from '../../../engine/growthLogic';
 import type { TelegramAccount } from '../../../types/omni';
 
@@ -201,12 +201,17 @@ export const FailedTargetsManagerPanel: React.FC<{ onRefreshState?: () => Promis
           >
             <ShieldBan className="w-3.5 h-3.5" /> حظر adder_only
           </button>
-          <a
-            href="/api/growth-hub/failed-targets/export"
+          <button
+            type="button"
+            onClick={() => {
+              void downloadAuthenticatedFile('/api/growth-hub/failed-targets/export', 'failed-targets.csv').catch((e) =>
+                setMsg(e instanceof Error ? e.message : 'تعذر تنزيل ملف CSV.')
+              );
+            }}
             className="h-8 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 inline-flex items-center gap-1 font-semibold"
           >
             <Download className="w-3.5 h-3.5" /> CSV
-          </a>
+          </button>
         </div>
       </div>
       {msg && <div className="text-sky-800 font-semibold">{msg}</div>}

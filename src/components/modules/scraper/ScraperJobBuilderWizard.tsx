@@ -306,8 +306,15 @@ export const ScraperJobBuilderWizard: React.FC<ScraperJobBuilderWizardProps> = (
   };
 
   const handleDeletePreset = async (id: string) => {
-    await apiFetch(`/api/scraper-hub/presets/${id}`, { method: 'DELETE' });
-    setPresets((prev) => prev.filter((p) => p.id !== id));
+    setErr('');
+    try {
+      const res = await apiFetch(`/api/scraper-hub/presets/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر حذف القالب.');
+      setPresets((prev) => prev.filter((p) => p.id !== id));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'فشل حذف القالب.');
+    }
   };
 
   const handlePrecheckInvites = async () => {

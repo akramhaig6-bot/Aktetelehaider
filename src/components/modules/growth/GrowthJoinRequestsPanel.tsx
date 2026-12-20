@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Download, ShieldCheck, XCircle } from 'lucide-react';
-import { apiFetch } from '../../../lib/apiClient';
+import { apiFetch, downloadAuthenticatedFile } from '../../../lib/apiClient';
 import type { BotTokenSummary } from '../../../types/omni';
 
 interface JoinRequestRow {
@@ -131,12 +131,28 @@ export const GrowthJoinRequestsPanel: React.FC<{ botTokens: BotTokenSummary[] }>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900">مدير طلبات الانضمام متعدد القنوات ({pendingIds.length} معلق)</h2>
           <div className="flex flex-wrap gap-1.5 text-xs">
-            <a href="/api/growth-hub/join-requests/export?format=csv" className="h-8 px-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 flex items-center gap-1 text-slate-700 font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                void downloadAuthenticatedFile('/api/growth-hub/join-requests/export?format=csv', 'join-requests.csv').catch((e) =>
+                  setNotice(e instanceof Error ? e.message : 'تعذر تصدير CSV.')
+                );
+              }}
+              className="h-8 px-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 flex items-center gap-1 text-slate-700 font-semibold"
+            >
               <Download className="w-3.5 h-3.5" /> CSV
-            </a>
-            <a href="/api/growth-hub/join-requests/export?format=xlsx" className="h-8 px-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 flex items-center gap-1 text-slate-700 font-semibold">
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void downloadAuthenticatedFile('/api/growth-hub/join-requests/export?format=xlsx', 'join-requests.xlsx').catch((e) =>
+                  setNotice(e instanceof Error ? e.message : 'تعذر تصدير Excel.')
+                );
+              }}
+              className="h-8 px-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 flex items-center gap-1 text-slate-700 font-semibold"
+            >
               <Download className="w-3.5 h-3.5" /> Excel
-            </a>
+            </button>
             <button type="button" disabled={pendingIds.length === 0} onClick={() => void bulkDecide(selectedIds.length ? selectedIds : pendingIds, 'approved')} className="h-8 px-2.5 rounded-lg bg-emerald-600 text-white font-semibold disabled:opacity-40">
               قبول ({selectedIds.length || pendingIds.length})
             </button>

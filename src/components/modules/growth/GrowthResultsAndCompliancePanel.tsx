@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Save, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
-import { apiFetch } from '../../../lib/apiClient';
+import { apiFetch, downloadAuthenticatedFile } from '../../../lib/apiClient';
 import {
   DEFAULT_GROWTH_SETTINGS,
   type GrowthAccountRole,
@@ -57,8 +57,8 @@ export const GrowthResultsPanel: React.FC = () => {
           </div>
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
-          <a href="/api/growth-hub/outcomes/export?format=csv" className="h-9 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 flex items-center gap-1 font-semibold"><Download className="w-3.5 h-3.5" /> CSV</a>
-          <a href="/api/growth-hub/outcomes/export?format=xlsx" className="h-9 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 flex items-center gap-1 font-semibold"><Download className="w-3.5 h-3.5" /> Excel</a>
+          <button type="button" onClick={() => void downloadAuthenticatedFile('/api/growth-hub/outcomes/export?format=csv', 'growth-outcomes.csv').catch((e) => setNotice(e instanceof Error ? e.message : 'تعذر التصدير.'))} className="h-9 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 flex items-center gap-1 font-semibold"><Download className="w-3.5 h-3.5" /> CSV</button>
+          <button type="button" onClick={() => void downloadAuthenticatedFile('/api/growth-hub/outcomes/export?format=xlsx', 'growth-outcomes.xlsx').catch((e) => setNotice(e instanceof Error ? e.message : 'تعذر التصدير.'))} className="h-9 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 flex items-center gap-1 font-semibold"><Download className="w-3.5 h-3.5" /> Excel</button>
           <button type="button" onClick={() => void sendFeedback()} className="h-9 px-3 rounded-lg bg-slate-900 text-white font-semibold">
             تغذية راجعة للاستبعاد
           </button>
@@ -343,12 +343,12 @@ export const GrowthOnboardingAndCompliancePanel: React.FC = () => {
             <button type="button" onClick={() => setBulkOpen((v) => !v)} className="h-8 px-3 rounded-lg border border-slate-300 hover:bg-slate-50 font-semibold">
               استيراد TXT/CSV
             </button>
-            <a href={`/api/growth-hub/suppression/export?format=csv&scope=${scopeFilter}`} className="h-8 px-3 rounded-lg border border-slate-300 hover:bg-slate-50 inline-flex items-center font-semibold">
+            <button type="button" onClick={() => void downloadAuthenticatedFile(`/api/growth-hub/suppression/export?format=csv&scope=${scopeFilter}`, `suppression-${scopeFilter}.csv`).catch((e) => setNotice(e instanceof Error ? e.message : 'تعذر التصدير.'))} className="h-8 px-3 rounded-lg border border-slate-300 hover:bg-slate-50 inline-flex items-center font-semibold">
               تصدير CSV
-            </a>
-            <a href={`/api/growth-hub/suppression/export?format=txt&scope=${scopeFilter}`} className="h-8 px-3 rounded-lg border border-slate-300 hover:bg-slate-50 inline-flex items-center font-semibold">
+            </button>
+            <button type="button" onClick={() => void downloadAuthenticatedFile(`/api/growth-hub/suppression/export?format=txt&scope=${scopeFilter}`, `suppression-${scopeFilter}.txt`).catch((e) => setNotice(e instanceof Error ? e.message : 'تعذر التصدير.'))} className="h-8 px-3 rounded-lg border border-slate-300 hover:bg-slate-50 inline-flex items-center font-semibold">
               تصدير TXT
-            </a>
+            </button>
           </div>
         </div>
 

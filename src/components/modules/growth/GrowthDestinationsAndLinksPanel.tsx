@@ -76,7 +76,7 @@ export const GrowthDestinationsPanel: React.FC<{ accounts: TelegramAccount[] }> 
     });
     if (r.ok) {
       const data = await r.json();
-      await apiFetch(`/api/growth-hub/destinations/${data.id}`, {
+      const putRes = await apiFetch(`/api/growth-hub/destinations/${data.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -89,7 +89,10 @@ export const GrowthDestinationsPanel: React.FC<{ accounts: TelegramAccount[] }> 
       });
       await load();
       setTitle(''); setHandle(''); setMembers(0); setRotateAt(0); setGroupName(''); setTagsCsv('');
-      setNotice('تم حفظ الوجهة وقواعد السعة والتدوير.');
+      setNotice(putRes.ok ? 'تم حفظ الوجهة وقواعد السعة والتدوير.' : 'تم إنشاء الوجهة لكن تعذر حفظ بعض خصائص السعة.');
+    } else {
+      const d = await r.json().catch(() => ({}));
+      setNotice(d.error || 'تعذر إضافة الوجهة.');
     }
   };
 
@@ -244,14 +247,17 @@ export const GrowthMethodsAndLinksPanel: React.FC<{ accounts: TelegramAccount[] 
     });
     if (r.ok) {
       const d = await r.json();
-      await apiFetch(`/api/growth-hub/invite-links/${d.id}`, {
+      const putRes = await apiFetch(`/api/growth-hub/invite-links/${d.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ campaignTag, forcedSubChannel, memberLimit, expiresAt: expiresAt || null, requiresApproval }),
       });
       await load();
       setLabel(''); setUrl(''); setSourceTag(''); setCampaignTag(''); setForcedSubChannel('');
-      setNotice('تم حفظ رابط الدعوة بكامل خصائصه.');
+      setNotice(putRes.ok ? 'تم حفظ رابط الدعوة بكامل خصائصه.' : 'تم إنشاء الرابط لكن تعذر حفظ بعض خصائص التتبع.');
+    } else {
+      const d = await r.json().catch(() => ({}));
+      setNotice(d.error || 'تعذر حفظ رابط الدعوة.');
     }
   };
 
@@ -391,12 +397,14 @@ export const GrowthMethodsAndLinksPanel: React.FC<{ accounts: TelegramAccount[] 
                     type="button"
                     aria-label={l.status === 'revoked' ? `تفعيل ${l.label}` : `إلغاء ${l.label}`}
                     onClick={async () => {
-                      await apiFetch(`/api/growth-hub/invite-links/${l.id}/revoke-live`, {
+                      const r = await apiFetch(`/api/growth-hub/invite-links/${l.id}/revoke-live`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ accountId: activeAcc, targetGroup: liveTarget || undefined }),
                       });
-                      await load();
+                      const d = await r.json().catch(() => ({}));
+                      setNotice(r.ok ? 'تم تحديث حالة رابط الدعوة.' : (d.error || 'تعذر تغيير حالة رابط الدعوة.'));
+                      if (r.ok) await load();
                     }}
                     className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg"
                   >
@@ -406,8 +414,10 @@ export const GrowthMethodsAndLinksPanel: React.FC<{ accounts: TelegramAccount[] 
                     type="button"
                     aria-label={`حذف ${l.label}`}
                     onClick={async () => {
-                      await apiFetch(`/api/ops/growth/invite-links/${l.id}`, { method: 'DELETE' });
-                      await load();
+                      const r = await apiFetch(`/api/ops/growth/invite-links/${l.id}`, { method: 'DELETE' });
+                      const d = await r.json().catch(() => ({}));
+                      setNotice(r.ok ? 'تم حذف رابط الدعوة.' : (d.error || 'تعذر حذف رابط الدعوة.'));
+                      if (r.ok) await load();
                     }}
                     className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
                   >
